@@ -19,7 +19,7 @@ Debug builds use a committed debug keystore, so APKs from different builds can u
 2. Open the app and grant the microphone permission (and notifications on Android 13+).
 3. Download a speech model (the recommended Parakeet v3 is about 640 MB; use Wi-Fi).
 4. Tap "Enable accessibility service" and turn on "Offline Voice Typing". On Android 13+, sideloaded apps may have the toggle greyed out: open Settings > Apps > Offline Voice Typing, tap the three-dot menu and choose "Allow restricted settings", then try again.
-5. Open any app, tap a text field, and use the mic button above the keyboard. Drag it to reposition; long-press while recording to cancel.
+5. Open any app, tap a text field, and use the mic button above the keyboard. Drag it to reposition (it can sit over the keyboard's own mic); long-press while recording to cancel. In Settings you can change the mic button size with a slider, and "Match Gboard voice button" sizes and places it exactly over Gboard's built-in mic ("Reset position" restores the default spot).
 
 Use the Test area in the app to check your setup.
 
