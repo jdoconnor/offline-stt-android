@@ -22,10 +22,24 @@ object Prefs {
 
     fun threads(c: Context) = sp(c).getInt("threads", 4)
 
-    /** Bubble x position in px from the left; -1 means right edge. */
-    fun bubbleX(c: Context) = sp(c).getInt("bx", -1)
-    /** Offset in px above keyboard top edge. */
-    fun bubbleOffset(c: Context) = sp(c).getInt("by", -1)
+    const val MIN_BUBBLE_DP = 32
+    const val MAX_BUBBLE_DP = 96
+    const val GBOARD_BUBBLE_DP = 44
+    const val DEFAULT_BUBBLE_DP = 56
+
+    fun bubbleSizeDp(c: Context) = sp(c).getInt("bsize", DEFAULT_BUBBLE_DP)
+    fun setBubbleSizeDp(c: Context, v: Int) = sp(c).edit().putInt("bsize", v).apply()
+
+    /** Bubble x position in px from the left; null (unset, or legacy -1) means right edge. */
+    fun bubbleX(c: Context): Int? = sp(c).let { if (it.contains("bx")) it.getInt("bx", -1).takeIf { v -> v >= 0 } else null }
+    /** Gap in px between bubble bottom and keyboard top edge; negative = inside keyboard; null = unset. */
+    fun bubbleOffset(c: Context): Int? = sp(c).let { if (it.contains("by")) it.getInt("by", 0) else null }
     fun setBubblePos(c: Context, x: Int, offset: Int) =
         sp(c).edit().putInt("bx", x).putInt("by", offset).apply()
+    fun clearBubblePos(c: Context) = sp(c).edit().remove("bx").remove("by").apply()
+
+    fun registerListener(c: Context, l: SharedPreferences.OnSharedPreferenceChangeListener) =
+        sp(c).registerOnSharedPreferenceChangeListener(l)
+    fun unregisterListener(c: Context, l: SharedPreferences.OnSharedPreferenceChangeListener) =
+        sp(c).unregisterOnSharedPreferenceChangeListener(l)
 }

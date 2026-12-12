@@ -20,6 +20,7 @@ import android.widget.Toast
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +45,12 @@ class DictationAccessibilityService : AccessibilityService() {
     private var kbVisible = false
     private var dragging = false
     private var rememberedNode: AccessibilityNodeInfo? = null
-    private val sizePx get() = (56 * resources.displayMetrics.density).toInt()
+    private val sizeDp get() = Prefs.bubbleSizeDp(this).coerceIn(Prefs.MIN_BUBBLE_DP, Prefs.MAX_BUBBLE_DP)
+    private val sizePx get() = (sizeDp * resources.displayMetrics.density).toInt()
+    private var bubbleSizePx = 0
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "bsize" || key == "bx" || key == "by") main.post { evaluateKeyboard() }
+    }
 
     private val evaluate = Runnable { evaluateKeyboard() }
 
@@ -54,6 +60,7 @@ class DictationAccessibilityService : AccessibilityService() {
         DictationController.setListener { deliver(it) }
         stateJob = scope.launch { DictationController.state.collect { renderState(it) } }
         instance = this
+        Prefs.registerListener(this, prefListener)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -67,6 +74,7 @@ class DictationAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
+        Prefs.unregisterListener(this, prefListener)
         main.removeCallbacksAndMessages(null)
         DictationController.setListener(null)
         stateJob?.cancel()
@@ -104,17 +112,19 @@ class DictationAccessibilityService : AccessibilityService() {
     private fun showBubble() {
         val s = sizePx
         val dm = resources.displayMetrics
-        val x = Prefs.bubbleX(this).let { if (it < 0) dm.widthPixels - s - (12 * dm.density).toInt() else it }
+        val x = (Prefs.bubbleX(this) ?: (dm.widthPixels - s - (12 * dm.density).toInt()))
             .coerceIn(0, (dm.widthPixels - s).coerceAtLeast(0))
-        val off = Prefs.bubbleOffset(this).let { if (it < 0) (8 * dm.density).toInt() else it }
-        val y = (kbTop - s - off).coerceAtLeast(0)
+        val off = Prefs.bubbleOffset(this) ?: (8 * dm.density).toInt()
+        val y = (kbTop - s - off).coerceIn(0, (dm.heightPixels - s).coerceAtLeast(0))
+        if (bubble != null && bubbleSizePx != s) removeBubble()
         if (bubble == null) {
+            bubbleSizePx = s
             val v = FrameLayout(this)
             v.background = ContextCompat.getDrawable(this, R.drawable.bubble_bg)?.mutate()
             val img = ImageView(this).apply {
                 setImageResource(R.drawable.ic_mic)
                 imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
-                val p = (14 * dm.density).toInt()
+                val p = (s * 0.25f).toInt()
                 setPadding(p, p, p, p)
             }
             val pb = ProgressBar(this).apply {
@@ -123,7 +133,7 @@ class DictationAccessibilityService : AccessibilityService() {
                 indeterminateTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
             }
             v.addView(img, FrameLayout.LayoutParams(s, s))
-            val q = (12 * dm.density).toInt()
+            val q = (s * 0.21f).toInt()
             v.addView(pb, FrameLayout.LayoutParams(s, s).also { })
             pb.setPadding(q, q, q, q)
             v.elevation = 6 * dm.density
@@ -211,7 +221,7 @@ class DictationAccessibilityService : AccessibilityService() {
             is DictationState.Recording -> {
                 v.background.setTint(0xFFD32F2F.toInt())
                 pb.visibility = View.GONE; img.visibility = View.VISIBLE
-                val sc = 1f + (s.level * 6f).coerceAtMost(0.35f)
+                val sc = 1f + (s.level * 6f).coerceAtMost(if (sizeDp <= 48) 0.15f else 0.35f)
                 v.animate().scaleX(sc).scaleY(sc).setDuration(80).start()
             }
             is DictationState.Transcribing -> {

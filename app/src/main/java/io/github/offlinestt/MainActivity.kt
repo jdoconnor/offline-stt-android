@@ -61,6 +61,29 @@ class MainActivity : AppCompatActivity() {
         sw.isChecked = Prefs.bubbleEnabled(this)
         sw.setOnCheckedChangeListener { _, c -> Prefs.setBubbleEnabled(this, c) }
 
+        val sizeLabel = findViewById<TextView>(R.id.bubbleSizeLabel)
+        val slider = findViewById<com.google.android.material.slider.Slider>(R.id.bubbleSizeSlider)
+        fun setSizeUi(dp: Int) { slider.value = dp.toFloat(); sizeLabel.text = "Mic button size: $dp dp" }
+        val initDp = (Prefs.bubbleSizeDp(this).coerceIn(Prefs.MIN_BUBBLE_DP, Prefs.MAX_BUBBLE_DP) / 2) * 2
+        setSizeUi(initDp)
+        slider.addOnChangeListener { _, v, fromUser ->
+            val dp = v.toInt()
+            sizeLabel.text = "Mic button size: $dp dp"
+            if (fromUser) Prefs.setBubbleSizeDp(this, dp)
+        }
+        findViewById<Button>(R.id.gboardPresetBtn).setOnClickListener {
+            val dm = resources.displayMetrics
+            val size = Prefs.GBOARD_BUBBLE_DP
+            val sizePx = (size * dm.density).toInt()
+            val toolbarPx = (48 * dm.density).toInt()
+            val x = (dm.widthPixels - sizePx - (4 * dm.density).toInt()).coerceAtLeast(0)
+            val off = -sizePx - (toolbarPx - sizePx) / 2
+            Prefs.setBubbleSizeDp(this, size)
+            Prefs.setBubblePos(this, x, off)
+            setSizeUi(size)
+        }
+        findViewById<Button>(R.id.resetPosBtn).setOnClickListener { Prefs.clearBubblePos(this) }
+
         val group = findViewById<RadioGroup>(R.id.modeGroup)
         group.check(if (Prefs.insertMode(this) == Prefs.MODE_SET_TEXT) R.id.modeSet else R.id.modePaste)
         group.setOnCheckedChangeListener { _, id ->

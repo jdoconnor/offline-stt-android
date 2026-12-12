@@ -35,6 +35,19 @@
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/bubbleSwitch" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Show mic button when keyboard opens" />
+        <TextView android:id="@+id/bubbleSizeLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="Mic button size: 56 dp" />
+        <com.google.android.material.slider.Slider
+            android:id="@+id/bubbleSizeSlider" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:valueFrom="32" android:valueTo="96" android:stepSize="2" android:value="56" />
+        <LinearLayout style="@style/Row">
+            <Button android:id="@+id/gboardPresetBtn" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="Match Gboard voice button" />
+            <Button android:id="@+id/resetPosBtn" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Reset position" />
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Tip: with the keyboard open, drag the mic button to fine-tune its position over Gboard's mic." />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:text="Insertion mode" />
         <RadioGroup android:id="@+id/modeGroup" android:layout_width="match_parent" android:layout_height="wrap_content">
