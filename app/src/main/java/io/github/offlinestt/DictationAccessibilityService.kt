@@ -63,6 +63,8 @@ class DictationAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    fun rebindListener() { DictationController.setListener { deliver(it) } }
+
     override fun onDestroy() {
         instance = null
         main.removeCallbacksAndMessages(null)
