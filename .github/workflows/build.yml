@@ -1,6 +1,18 @@
 name: Build APK
 on:
   push:
+    # main is built by release.yml
+    branches-ignore: [main]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'scripts/**'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 jobs:
   build:
