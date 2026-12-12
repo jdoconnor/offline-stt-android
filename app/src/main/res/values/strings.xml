@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Offline Voice Typing</string>
+    <string name="accessibility_description">Shows a microphone button above the keyboard. Tap it to dictate; your speech is transcribed on this device and typed into the focused text field. The service reads the focused field only to insert the text. Nothing leaves your device.</string>
+</resources>
