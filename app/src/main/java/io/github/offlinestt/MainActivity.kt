@@ -52,6 +52,11 @@ class MainActivity : AppCompatActivity() {
         notifBtn.setOnClickListener {
             if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        findViewById<Button>(R.id.privacyBtn).setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(getString(R.string.privacy_url))))
+            } catch (_: android.content.ActivityNotFoundException) {}
+        }
         findViewById<Button>(R.id.accBtn).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }

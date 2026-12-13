@@ -10,8 +10,8 @@ class AudioRecorder(
     private val onLevel: (Float) -> Unit,
     private val onAutoStop: () -> Unit,
 ) {
-    private val sr = 16000
-    private val maxSamples = sr * 60 * 5
+    private val sr = AudioChunker.SAMPLE_RATE
+    private val maxSamples = AudioChunker.MAX_RECORDING_SAMPLES
     @Volatile private var running = false
     private var rec: AudioRecord? = null
     private var thread: Thread? = null

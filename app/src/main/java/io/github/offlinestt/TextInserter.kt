@@ -15,8 +15,7 @@ object TextInserter {
     fun insert(c: Context, node: AccessibilityNodeInfo, text: String, mode: String): Boolean {
         node.refresh()
         val (cur, selStart, selEnd) = currentText(node)
-        val needSpace = selStart > 0 && cur.length >= selStart && !cur[selStart - 1].isWhitespace()
-        val out = if (needSpace) " $text" else text
+        val out = TextLogic.withLeadingSpace(cur, selStart, text)
         if (mode == Prefs.MODE_SET_TEXT && !node.isPassword) {
             if (setText(node, cur, selStart, selEnd, out)) return true
         }
@@ -25,15 +24,12 @@ object TextInserter {
 
     private fun currentText(n: AccessibilityNodeInfo): Triple<String, Int, Int> {
         val t = if (n.isShowingHintText) "" else (n.text?.toString() ?: "")
-        var s = n.textSelectionStart
-        var e = n.textSelectionEnd
-        if (s < 0 || e < 0 || s > t.length || e > t.length) { s = t.length; e = t.length }
-        if (s > e) { val x = s; s = e; e = x }
+        val (s, e) = TextLogic.normalizeSelection(t.length, n.textSelectionStart, n.textSelectionEnd)
         return Triple(t, s, e)
     }
 
     private fun setText(n: AccessibilityNodeInfo, cur: String, s: Int, e: Int, ins: String): Boolean {
-        val newText = cur.substring(0, s) + ins + cur.substring(e)
+        val newText = TextLogic.replaceRange(cur, s, e, ins)
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, newText)
         }

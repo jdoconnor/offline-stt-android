@@ -7,11 +7,9 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 object Transcriber {
-    private const val SR = 16000
-    private const val MAX_CHUNK = 28 * SR
+    private const val SR = AudioChunker.SAMPLE_RATE
     private const val IDLE_MS = 5 * 60 * 1000L
 
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "transcriber") }
@@ -62,7 +60,7 @@ object Transcriber {
         exec.execute {
             val res = runCatching {
                 val r = ensureLoaded(app)
-                chunk(samples).joinToString(" ") { decode(r, it) }.trim()
+                AudioChunker.chunk(samples).joinToString(" ") { decode(r, it) }.trim()
             }
             main.post { scheduleUnload(); cb(res) }
         }
@@ -77,29 +75,5 @@ object Transcriber {
         } finally {
             stream.release()
         }
-    }
-
-    internal fun chunk(s: FloatArray): List<FloatArray> {
-        if (s.size <= MAX_CHUNK) return listOf(s)
-        val out = ArrayList<FloatArray>()
-        val frame = SR / 20 // 50 ms
-        var start = 0
-        while (s.size - start > MAX_CHUNK) {
-            val end = start + MAX_CHUNK
-            val searchFrom = end - 4 * SR
-            var best = end
-            var bestE = Double.MAX_VALUE
-            var f = searchFrom
-            while (f + frame <= end) {
-                var e = 0.0
-                for (i in f until f + frame) e += abs(s[i].toDouble())
-                if (e < bestE) { bestE = e; best = f + frame / 2 }
-                f += frame
-            }
-            out.add(s.copyOfRange(start, best))
-            start = best
-        }
-        out.add(s.copyOfRange(start, s.size))
-        return out
     }
 }

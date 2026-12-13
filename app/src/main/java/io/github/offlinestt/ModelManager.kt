@@ -90,26 +90,8 @@ object ModelManager {
                     }
                 }
             }
-            val partCanon = part.canonicalPath
             TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(counting, 1 shl 16), true)).use { tar ->
-                val prefix = m.id + "/"
-                while (true) {
-                    val e = tar.nextEntry ?: break
-                    var name = e.name.removePrefix("./")
-                    if (name.startsWith(prefix)) name = name.removePrefix(prefix)
-                    else if (name == m.id) continue
-                    if (name.isEmpty()) continue
-                    val out = File(part, name)
-                    if (!out.canonicalPath.startsWith(partCanon + File.separator)) {
-                        throw IOException("Illegal archive entry: ${e.name}")
-                    }
-                    if (e.isDirectory) {
-                        out.mkdirs()
-                    } else if (e.isFile) {
-                        out.parentFile?.mkdirs()
-                        FileOutputStream(out).use { copy(tar, it) }
-                    }
-                }
+                extractTar(tar, m.id, part)
             }
             target.deleteRecursively()
             if (!part.renameTo(target)) throw IOException("Could not move model into place")
@@ -120,6 +102,34 @@ object ModelManager {
             part.deleteRecursively()
             _state.value = if (cancelled.get()) DownloadState.Idle
             else DownloadState.Failed(m.id, t.message ?: t.javaClass.simpleName)
+        }
+    }
+
+    /** Maps a tar entry name to a path relative to the model dir, or null if it should be skipped. */
+    internal fun relativeEntryName(entryName: String, modelId: String): String? {
+        var name = entryName.removePrefix("./")
+        val prefix = "$modelId/"
+        if (name.startsWith(prefix)) name = name.removePrefix(prefix)
+        else if (name == modelId) return null
+        return name.ifEmpty { null }
+    }
+
+    /** Extracts [tar] into [part], stripping the top-level model directory. Rejects path traversal. */
+    internal fun extractTar(tar: TarArchiveInputStream, modelId: String, part: File) {
+        val partCanon = part.canonicalPath
+        while (true) {
+            val e = tar.nextEntry ?: break
+            val name = relativeEntryName(e.name, modelId) ?: continue
+            val out = File(part, name)
+            if (!out.canonicalPath.startsWith(partCanon + File.separator)) {
+                throw IOException("Illegal archive entry: ${e.name}")
+            }
+            if (e.isDirectory) {
+                out.mkdirs()
+            } else if (e.isFile) {
+                out.parentFile?.mkdirs()
+                FileOutputStream(out).use { copy(tar, it) }
+            }
         }
     }
 
