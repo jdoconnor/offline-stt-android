@@ -16,7 +16,12 @@ data class ModelInfo(
 ) {
     val url get() = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$id.tar.bz2"
 
-    fun buildConfig(dir: File, threads: Int): OfflineModelConfig {
+    /**
+     * [hotwords] enables BPE hotword encoding for Parakeet; it needs the
+     * model's bpe.vocab, so callers must check it exists first
+     * ([ModelManager.hasBpeVocab]). Moonshine ignores it.
+     */
+    fun buildConfig(dir: File, threads: Int, hotwords: Boolean = false): OfflineModelConfig {
         fun p(n: String) = File(dir, n).absolutePath
         return when (kind) {
             Kind.PARAKEET -> OfflineModelConfig(
@@ -28,6 +33,8 @@ data class ModelInfo(
                 tokens = p("tokens.txt"),
                 modelType = "nemo_transducer",
                 numThreads = threads,
+                modelingUnit = if (hotwords) "bpe" else "",
+                bpeVocab = if (hotwords) p("bpe.vocab") else "",
             )
             Kind.MOONSHINE -> OfflineModelConfig(
                 moonshine = OfflineMoonshineModelConfig(

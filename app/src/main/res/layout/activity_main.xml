@@ -55,6 +55,17 @@
             <RadioButton android:id="@+id/modeSet" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Set text" />
         </RadioGroup>
 
+        <TextView style="@style/Section" android:text="Personal dictionary" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Words the recognizer should get right, like names, one per line. After = list spellings it tends to guess instead, and they will be corrected. With a Parakeet model the words also bias recognition itself." />
+        <EditText android:id="@+id/dictionaryInput" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:minLines="3" android:gravity="top"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:hint="Phoebe = Phebe, Feebee" />
+        <TextView android:id="@+id/dictionaryStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+
         <TextView style="@style/Section" android:text="Test" />
         <Button android:id="@+id/testBtn" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tap to record" />
         <TextView android:id="@+id/testResult" android:layout_width="match_parent" android:layout_height="wrap_content"

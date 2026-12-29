@@ -17,13 +17,21 @@ object Transcriber {
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "transcriber") }
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: OfflineRecognizer? = null
-    private var loadedId: String? = null
+    private var loadedKey: String? = null
     private val unloadRunnable = Runnable { exec.execute { release() } }
+
+    /** A loaded recognizer plus the dictionary state it was loaded for. */
+    private class Loaded(
+        val recognizer: OfflineRecognizer,
+        /** Hotwords to pass per stream; empty when biasing is unavailable. */
+        val hotwords: String,
+        val entries: List<DictionaryEntry>,
+    )
 
     private fun release() {
         recognizer?.release()
         recognizer = null
-        loadedId = null
+        loadedKey = null
     }
 
     fun unload() { exec.execute { release() } }
@@ -33,18 +41,37 @@ object Transcriber {
         main.postDelayed(unloadRunnable, IDLE_MS)
     }
 
-    private fun ensureLoaded(c: Context): OfflineRecognizer {
+    private fun ensureLoaded(c: Context): Loaded {
         val model = ModelManager.installedSelected(c) ?: error("No model installed. Download one in the app.")
-        recognizer?.let { if (loadedId == model.id) return it }
+        val entries = PersonalDictionary.parse(Prefs.dictionary(c))
+        // Hotword biasing needs a Parakeet model whose download includes
+        // bpe.vocab. Without it (Moonshine, or an older Parakeet download)
+        // the dictionary still applies as spelling corrections afterwards.
+        val hotwords = if (model.kind == Kind.PARAKEET && ModelManager.hasBpeVocab(c, model)) {
+            PersonalDictionary.hotwords(entries)
+        } else {
+            ""
+        }
+        // Beam search is only switched on while the dictionary has biasable
+        // words, so an empty dictionary keeps the original greedy decoding.
+        // The words themselves are passed per stream, so editing them does
+        // not need a reload; only flipping biasing on or off does.
+        val key = model.id + if (hotwords.isNotEmpty()) "|hotwords" else ""
+        recognizer?.let { if (loadedKey == key) return Loaded(it, hotwords, entries) }
         release()
         val cfg = OfflineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = SR, featureDim = 80),
-            modelConfig = model.buildConfig(ModelManager.modelDir(c, model), Prefs.threads(c)),
+            modelConfig = model.buildConfig(
+                ModelManager.modelDir(c, model), Prefs.threads(c),
+                hotwords = hotwords.isNotEmpty(),
+            ),
+            decodingMethod = if (hotwords.isNotEmpty()) "modified_beam_search" else "greedy_search",
+            hotwordsScore = 1.5f,
         )
         val r = OfflineRecognizer(assetManager = null, config = cfg)
         recognizer = r
-        loadedId = model.id
-        return r
+        loadedKey = key
+        return Loaded(r, hotwords, entries)
     }
 
     fun preload(c: Context) {
@@ -61,15 +88,17 @@ object Transcriber {
         main.removeCallbacks(unloadRunnable)
         exec.execute {
             val res = runCatching {
-                val r = ensureLoaded(app)
-                chunk(samples).joinToString(" ") { decode(r, it) }.trim()
+                val loaded = ensureLoaded(app)
+                val text = chunk(samples).joinToString(" ") { decode(loaded, it) }.trim()
+                PersonalDictionary.apply(text, loaded.entries)
             }
             main.post { scheduleUnload(); cb(res) }
         }
     }
 
-    private fun decode(r: OfflineRecognizer, s: FloatArray): String {
-        val stream = r.createStream()
+    private fun decode(loaded: Loaded, s: FloatArray): String {
+        val r = loaded.recognizer
+        val stream = if (loaded.hotwords.isEmpty()) r.createStream() else r.createStream(loaded.hotwords)
         try {
             stream.acceptWaveform(s, SR)
             r.decode(stream)

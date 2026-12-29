@@ -65,4 +65,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation(files(providers.gradleProperty("sherpaOnnxAar").get()))
+    testImplementation("junit:junit:4.13.2")
 }

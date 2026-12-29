@@ -36,6 +36,13 @@ object ModelManager {
     fun modelDir(c: Context, m: ModelInfo) = File(root(c), m.id)
     fun isInstalled(c: Context, m: ModelInfo) = File(modelDir(c, m), ".complete").exists()
 
+    /**
+     * Whether the downloaded copy carries the BPE vocabulary hotwords need.
+     * Parakeet archives gained bpe.vocab in December 2026, so an older
+     * download can be installed and working yet lack it.
+     */
+    fun hasBpeVocab(c: Context, m: ModelInfo) = File(modelDir(c, m), "bpe.vocab").isFile
+
     fun installedSelected(c: Context): ModelInfo? {
         val sel = ModelCatalog.byId(Prefs.selectedModel(c))
         if (isInstalled(c, sel)) return sel
