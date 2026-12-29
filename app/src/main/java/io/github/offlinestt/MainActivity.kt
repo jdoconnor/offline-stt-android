@@ -3,6 +3,7 @@ package io.github.offlinestt
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -17,10 +18,14 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -42,7 +47,35 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Edge-to-edge (enforced at targetSdk 35): the window no longer
+        // resizes for the keyboard, so apply system-bar and IME insets as
+        // padding on the scroll view ourselves. Without this the keyboard
+        // covers whatever is being typed near the bottom, like the
+        // personal dictionary.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+        val root = findViewById<ScrollView>(R.id.rootScroll)
+        val dictionaryInput = findViewById<EditText>(R.id.dictionaryInput)
+        fun scrollDictionaryIntoView() {
+            root.post {
+                val rect = Rect()
+                dictionaryInput.getDrawingRect(rect)
+                root.offsetDescendantRectToMyCoords(dictionaryInput, rect)
+                val margin = (16 * resources.displayMetrics.density).toInt()
+                val target = rect.bottom + margin - (root.height - root.paddingBottom)
+                if (target > root.scrollY) root.smoothScrollTo(0, target)
+            }
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            if (ime.bottom > 0 && dictionaryInput.hasFocus()) scrollDictionaryIntoView()
+            insets
+        }
+        dictionaryInput.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) scrollDictionaryIntoView()
+        }
         micStatus = findViewById(R.id.micStatus)
         notifStatus = findViewById(R.id.notifStatus)
         accStatus = findViewById(R.id.accStatus)
@@ -95,7 +128,6 @@ class MainActivity : AppCompatActivity() {
             Prefs.setInsertMode(this, if (id == R.id.modeSet) Prefs.MODE_SET_TEXT else Prefs.MODE_PASTE)
         }
 
-        val dictionaryInput = findViewById<EditText>(R.id.dictionaryInput)
         dictionaryInput.setText(Prefs.dictionary(this))
         // Saved as you type; the transcriber picks edits up on its next run.
         dictionaryInput.addTextChangedListener(object : TextWatcher {
@@ -104,6 +136,9 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {
                 Prefs.setDictionary(this@MainActivity, s?.toString() ?: "")
                 updateDictionaryStatus()
+                // The field grows as lines are added; keep its bottom
+                // above the keyboard.
+                if (dictionaryInput.hasFocus()) scrollDictionaryIntoView()
             }
         })
         updateDictionaryStatus()
