@@ -23,6 +23,17 @@ Debug builds use a committed debug keystore, so APKs from different builds can u
 
 Use the Test area in the app to check your setup.
 
+## Personal dictionary
+
+Names and other words the recognizer keeps misspelling can go in the personal dictionary in the app, one per line. After `=` list the spellings it tends to guess instead:
+
+```
+Phoebe = Phebe, Feebee
+Kubernetes
+```
+
+Guessed spellings in a transcript are replaced with the correct one, and the correct spelling's own casing is fixed too. With a Parakeet model the words also bias recognition itself (sherpa-onnx hotwords, which switches decoding to beam search while the dictionary is non-empty), so the guessed spellings should occur less often in the first place. Moonshine cannot bias recognition, so there only the replacements apply. Parakeet downloads from before December 2026 lack the `bpe.vocab` file biasing needs; the app says so under the dictionary, and re-downloading the model fixes it. Changes save as you type. If two entries claim the same spelling, the first one wins.
+
 ## Privacy
 
 Audio never leaves the device. The only network access is the one-time model download from GitHub releases. The accessibility service is used only to detect the keyboard, show the button and insert the transcribed text.

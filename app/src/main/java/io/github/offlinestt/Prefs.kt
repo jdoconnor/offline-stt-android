@@ -22,6 +22,10 @@ object Prefs {
 
     fun threads(c: Context) = sp(c).getInt("threads", 4)
 
+    /** Raw personal-dictionary text, one entry per line; see [PersonalDictionary]. */
+    fun dictionary(c: Context): String = sp(c).getString("dict", "") ?: ""
+    fun setDictionary(c: Context, v: String) = sp(c).edit().putString("dict", v).apply()
+
     const val MIN_BUBBLE_DP = 32
     const val MAX_BUBBLE_DP = 96
     const val GBOARD_BUBBLE_DP = 44

@@ -6,10 +6,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
@@ -32,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modelList: LinearLayout
     private lateinit var testBtn: Button
     private lateinit var testResult: TextView
+    private lateinit var dictionaryStatus: TextView
 
     private val micLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
@@ -47,6 +51,7 @@ class MainActivity : AppCompatActivity() {
         modelList = findViewById(R.id.modelList)
         testBtn = findViewById(R.id.testBtn)
         testResult = findViewById(R.id.testResult)
+        dictionaryStatus = findViewById(R.id.dictionaryStatus)
 
         micBtn.setOnClickListener { micLauncher.launch(Manifest.permission.RECORD_AUDIO) }
         notifBtn.setOnClickListener {
@@ -90,6 +95,19 @@ class MainActivity : AppCompatActivity() {
             Prefs.setInsertMode(this, if (id == R.id.modeSet) Prefs.MODE_SET_TEXT else Prefs.MODE_PASTE)
         }
 
+        val dictionaryInput = findViewById<EditText>(R.id.dictionaryInput)
+        dictionaryInput.setText(Prefs.dictionary(this))
+        // Saved as you type; the transcriber picks edits up on its next run.
+        dictionaryInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                Prefs.setDictionary(this@MainActivity, s?.toString() ?: "")
+                updateDictionaryStatus()
+            }
+        })
+        updateDictionaryStatus()
+
         testBtn.setOnClickListener {
             when (DictationController.state.value) {
                 is DictationState.Recording -> DictationController.stop()
@@ -123,6 +141,28 @@ class MainActivity : AppCompatActivity() {
         refresh()
     }
 
+    private fun updateDictionaryStatus() {
+        val entries = PersonalDictionary.parse(Prefs.dictionary(this))
+        if (entries.isEmpty()) {
+            dictionaryStatus.text = "No words yet. Changes save automatically."
+            return
+        }
+        val words = if (entries.size == 1) "1 word" else "${entries.size} words"
+        val model = ModelManager.installedSelected(this)
+        dictionaryStatus.text = "$words saved. " + when {
+            model == null -> "Changes save automatically."
+            model.kind == Kind.MOONSHINE ->
+                "Spelling corrections apply; Moonshine can't bias recognition, Parakeet can."
+            !ModelManager.hasBpeVocab(this, model) ->
+                "Spelling corrections apply. Re-download the model to also bias " +
+                    "recognition — your copy is missing bpe.vocab."
+            PersonalDictionary.hotwords(entries).isEmpty() ->
+                "Spelling corrections apply; none of these words can bias " +
+                    "recognition (only letters, apostrophes and hyphens can)."
+            else -> "Biasing recognition and correcting spellings."
+        }
+    }
+
     private fun renderTest(s: DictationState) {
         testBtn.text = when (s) {
             is DictationState.Recording -> "Recording... tap to stop"
@@ -142,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         notifStatus.text = "Notifications: " + if (notif) "granted" else "not granted"
         notifBtn.visibility = if (notif) View.GONE else View.VISIBLE
         accStatus.text = "Accessibility service: " + if (accessibilityEnabled()) "enabled" else "disabled"
+        updateDictionaryStatus()
         renderModels()
     }
 
@@ -192,5 +233,7 @@ class MainActivity : AppCompatActivity() {
             delBtn.setOnClickListener { ModelManager.delete(this, m); renderModels() }
             modelList.addView(row)
         }
+        // Which model is in use decides whether dictionary biasing can work.
+        updateDictionaryStatus()
     }
 }
